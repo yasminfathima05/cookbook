@@ -1,0 +1,210 @@
+// Prisma schema defining core models and relations.
+// Includes indexes for performance on email/rollNo and timestamps.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String   @id @default(cuid())
+  uid            String   @unique // Firebase UID
+  email          String   @unique
+  displayName    String?
+  photoUrl       String?
+  role           Role
+  phone          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  studentProfile StudentProfile?
+  teacherProfile TeacherProfile?
+  activityLogs   ActivityLog[]
+  notifications  Notification[]
+  deviceTokens   DeviceToken[]
+}
+
+enum Role {
+  admin
+  teacher
+  student
+}
+
+model StudentProfile {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  rollNo       String   @unique
+  course       String
+  year         Int
+  emergencyContact String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user         User     @relation(fields: [userId], references: [id])
+  classes      Class[]  @relation("StudentClasses")
+  submissions  Submission[]
+  attendance   AttendanceRecord[]
+}
+
+model TeacherProfile {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  department   String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user         User     @relation(fields: [userId], references: [id])
+  courses      Course[]
+  classes      Class[]
+}
+
+model Course {
+  id           String   @id @default(cuid())
+  code         String   @unique
+  title        String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  teacher   TeacherProfile? @relation(fields: [teacherId], references: [id])
+  teacherId String?
+  classes   Class[]
+  syllabus  Syllabus?
+  assignments Assignment[]
+}
+
+model Class {
+  id           String   @id @default(cuid())
+  name         String
+  section      String?
+  courseId     String
+  teacherId    String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  course       Course         @relation(fields: [courseId], references: [id])
+  teacher      TeacherProfile? @relation(fields: [teacherId], references: [id])
+  students     StudentProfile[] @relation("StudentClasses")
+  attendance   AttendanceRecord[]
+  notices      Notice[]
+}
+
+model AttendanceRecord {
+  id           String   @id @default(cuid())
+  classId      String
+  studentId    String
+  date         DateTime
+  status       AttendanceStatus
+  createdAt    DateTime @default(now())
+
+  class        Class           @relation(fields: [classId], references: [id])
+  student      StudentProfile  @relation(fields: [studentId], references: [id])
+
+  @@unique([classId, studentId, date])
+  @@index([studentId, date])
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LEAVE
+}
+
+model Notice {
+  id           String   @id @default(cuid())
+  title        String
+  body         String
+  audience     NoticeAudience
+  attachments  String[]
+  classId      String?
+  createdById  String
+  createdAt    DateTime @default(now())
+
+  class        Class?     @relation(fields: [classId], references: [id])
+  createdBy    User       @relation(fields: [createdById], references: [id])
+}
+
+enum NoticeAudience {
+  ALL
+  CLASS
+}
+
+model Assignment {
+  id           String   @id @default(cuid())
+  courseId     String
+  title        String
+  description  String?
+  dueAt        DateTime
+  attachments  String[]
+  createdById  String
+  createdAt    DateTime @default(now())
+
+  course       Course @relation(fields: [courseId], references: [id])
+  createdBy    User   @relation(fields: [createdById], references: [id])
+  submissions  Submission[]
+}
+
+model Submission {
+  id            String   @id @default(cuid())
+  assignmentId  String
+  studentId     String
+  fileUrl       String
+  comment       String?
+  grade         String?
+  feedback      String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  assignment   Assignment     @relation(fields: [assignmentId], references: [id])
+  student      StudentProfile @relation(fields: [studentId], references: [id])
+
+  @@unique([assignmentId, studentId])
+}
+
+model Syllabus {
+  id           String   @id @default(cuid())
+  courseId     String   @unique
+  fileUrl      String
+  completion   Int      @default(0) // percentage 0-100
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  course       Course   @relation(fields: [courseId], references: [id])
+}
+
+model Notification {
+  id           String   @id @default(cuid())
+  userId       String
+  title        String
+  body         String
+  data         Json?
+  read         Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  user         User     @relation(fields: [userId], references: [id])
+}
+
+model ActivityLog {
+  id           String   @id @default(cuid())
+  userId       String?
+  action       String
+  metadata     Json?
+  createdAt    DateTime @default(now())
+
+  user         User?    @relation(fields: [userId], references: [id])
+}
+
+model DeviceToken {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  platform  String   // e.g., 'web'
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+}
