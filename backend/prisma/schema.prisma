@@ -1,0 +1,212 @@
+// Purpose: Prisma schema defining database models for the education app.
+// Notes: Set DATABASE_URL in environment. Run `npx prisma migrate dev` to create tables.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  admin
+  teacher
+  student
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LEAVE
+}
+
+enum NoticeAudience {
+  ALL
+  CLASS
+}
+
+model User {
+  id          String   @id @default(uuid())
+  firebaseUid String   @unique
+  email       String   @unique
+  role        Role
+  displayName String?
+  phone       String?
+  photoUrl    String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  student     StudentProfile?
+  teacher     TeacherProfile?
+  notices     Notice[]        @relation("NoticeAuthor")
+  assignments Assignment[]    @relation("AssignmentAuthor")
+  activity    ActivityLog[]   @relation("ActivityActor")
+  fcmTokens   FcmToken[]
+  notifications Notification[] @relation("UserNotifications")
+  createdAttendanceRecords AttendanceRecord[] @relation("AttendanceRecordCreatedBy")
+  updatedSyllabi Syllabus[] @relation("SyllabusUpdatedBy")
+  gradedSubmissions Submission[] @relation("SubmissionGradedBy")
+}
+
+model StudentProfile {
+  id                 String   @id @default(uuid())
+  userId             String   @unique
+  user               User     @relation(fields: [userId], references: [id])
+  rollNo             String   @unique
+  course             String
+  year               Int
+  emergencyContact   String?
+  enrollments        Enrollment[]
+  submissions        Submission[]
+  attendanceEntries  AttendanceEntry[]
+}
+
+model TeacherProfile {
+  id       String @id @default(uuid())
+  userId   String @unique
+  user     User   @relation(fields: [userId], references: [id])
+  department String?
+  designation String?
+  classes   Class[]
+}
+
+model Course {
+  id    String @id @default(uuid())
+  name  String
+  code  String  @unique
+  classes Class[]
+  syllabus Syllabus[]
+}
+
+model Class {
+  id        String @id @default(uuid())
+  name      String
+  year      Int
+  section   String?
+  courseId  String
+  course    Course @relation(fields: [courseId], references: [id])
+  teacherId String?
+  teacher   TeacherProfile? @relation(fields: [teacherId], references: [id])
+  enrollments Enrollment[]
+  attendance  AttendanceRecord[]
+  notices     Notice[]
+  assignments Assignment[]
+}
+
+model Enrollment {
+  id         String @id @default(uuid())
+  classId    String
+  class      Class  @relation(fields: [classId], references: [id])
+  studentId  String
+  student    StudentProfile @relation(fields: [studentId], references: [id])
+  @@unique([classId, studentId])
+}
+
+model AttendanceRecord {
+  id        String   @id @default(uuid())
+  classId   String
+  class     Class    @relation(fields: [classId], references: [id])
+  date      DateTime
+  createdBy String
+  createdByUser User @relation("AttendanceRecordCreatedBy", fields: [createdBy], references: [id])
+  entries   AttendanceEntry[]
+  @@unique([classId, date])
+}
+
+model AttendanceEntry {
+  id          String @id @default(uuid())
+  recordId    String
+  record      AttendanceRecord @relation(fields: [recordId], references: [id])
+  studentId   String
+  student     StudentProfile @relation(fields: [studentId], references: [id])
+  status      AttendanceStatus
+}
+
+model Notice {
+  id        String @id @default(uuid())
+  title     String
+  body      String
+  attachments Json?
+  audience  NoticeAudience @default(ALL)
+  classId   String?
+  class     Class? @relation(fields: [classId], references: [id])
+  authorId  String
+  author    User   @relation("NoticeAuthor", fields: [authorId], references: [id])
+  createdAt DateTime @default(now())
+}
+
+model Assignment {
+  id          String @id @default(uuid())
+  title       String
+  description String?
+  attachments Json?
+  dueDate     DateTime
+  classId     String
+  class       Class @relation(fields: [classId], references: [id])
+  authorId    String
+  author      User @relation("AssignmentAuthor", fields: [authorId], references: [id])
+  createdAt   DateTime @default(now())
+  submissions Submission[]
+}
+
+model Submission {
+  id           String @id @default(uuid())
+  assignmentId String
+  assignment   Assignment @relation(fields: [assignmentId], references: [id])
+  studentId    String
+  student      StudentProfile @relation(fields: [studentId], references: [id])
+  fileUrl      String
+  comments     String?
+  grade        String?
+  feedback     String?
+  gradedBy     String?
+  gradedByUser User? @relation("SubmissionGradedBy", fields: [gradedBy], references: [id])
+  createdAt    DateTime @default(now())
+  gradedAt     DateTime?
+  @@unique([assignmentId, studentId])
+}
+
+model Syllabus {
+  id          String @id @default(uuid())
+  courseId    String
+  course      Course @relation(fields: [courseId], references: [id])
+  fileUrl     String
+  completion  Int     @default(0)
+  updatedBy   String
+  updatedByUser User @relation("SyllabusUpdatedBy", fields: [updatedBy], references: [id])
+  updatedAt   DateTime @updatedAt
+}
+
+model Notification {
+  id        String @id @default(uuid())
+  userId    String
+  user      User @relation("UserNotifications", fields: [userId], references: [id])
+  title     String
+  message   String
+  data      Json?
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+}
+
+model ActivityLog {
+  id        String @id @default(uuid())
+  actorId   String
+  actor     User @relation("ActivityActor", fields: [actorId], references: [id])
+  action    String
+  entity    String
+  entityId  String?
+  meta      Json?
+  ip        String?
+  createdAt DateTime @default(now())
+}
+
+model FcmToken {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  token     String   @unique
+  createdAt DateTime @default(now())
+}
+
