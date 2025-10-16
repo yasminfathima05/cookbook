@@ -13,6 +13,10 @@ import uploadRoutes from './upload';
 import notificationRoutes from './notifications';
 import emicsRoutes from './emics';
 import adminRoutes from './admin';
+import courseRoutes from './courses';
+import classRoutes from './classes';
+import profileRoutes from './profile';
+import fcmRoutes from './fcm';
 
 const router = Router();
 
@@ -29,7 +33,11 @@ router.use('/assignments', assignmentRoutes);
 router.use('/syllabus', syllabusRoutes);
 router.use('/upload', uploadRoutes);
 router.use('/notifications', notificationRoutes);
+router.use('/fcm', fcmRoutes);
 router.use('/emics', emicsRoutes);
 router.use('/admin', adminRoutes);
+router.use('/courses', courseRoutes);
+router.use('/classes', classRoutes);
+router.use('/profile', profileRoutes);
 
 export default router;
